@@ -1,0 +1,6 @@
+{
+  "name": "Falgoon Little Star Nursery",
+  "description": "A warm, nurturing, and modern Day Nursery & Early Years Childcare Centre in London, UK, offering high-quality Early Years education, room tours, and funded childcare guidance for babies, toddlers, and pre-school children.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

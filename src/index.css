@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --brand-teal: #159EAA;
+    --brand-teal-deep: #087681;
+    --brand-yellow: #F5CB59;
+    --brand-coral: #F27D88;
+    --brand-aqua-soft: #DDF4F2;
+    --brand-yellow-pale: #FFF4CF;
+    --brand-pink-blush: #FBE4E7;
+    --brand-mint-soft: #E7F5E9;
+    --brand-cream: #FFFDF8;
+    --brand-text: #263638;
+    --brand-text-muted: #657477;
+  }
+
+  body {
+    font-family: 'Nunito', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: var(--brand-text);
+    background-color: var(--brand-cream);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  }
+}
+
+/* Custom utility classes */
+.shadow-nursery {
+  box-shadow: 0 14px 40px -10px rgba(8, 118, 129, 0.09), 0 4px 12px -2px rgba(8, 118, 129, 0.04);
+}
+
+.shadow-nursery-hover {
+  box-shadow: 0 20px 48px -10px rgba(8, 118, 129, 0.16), 0 8px 18px -4px rgba(8, 118, 129, 0.06);
+}
+
+.shadow-coral-glow {
+  box-shadow: 0 10px 28px -6px rgba(242, 125, 136, 0.35);
+}
+
+.shadow-teal-glow {
+  box-shadow: 0 10px 28px -6px rgba(21, 158, 170, 0.35);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #FFFDF8;
+}
+::-webkit-scrollbar-thumb {
+  background: #C4EAE6;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #159EAA;
+}
+

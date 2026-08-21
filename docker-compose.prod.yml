@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: falgoon_postgres_prod
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secureprodpassword2026}
+      POSTGRES_DB: ${POSTGRES_DB:-falgoon_nursery}
+    ports:
+      - "15732:5432"
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-falgoon_nursery}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: falgoon_backend_prod
+    environment:
+      ENVIRONMENT: production
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secureprodpassword2026}
+      POSTGRES_DB: ${POSTGRES_DB:-falgoon_nursery}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-secureprodpassword2026}@postgres:5432/${POSTGRES_DB:-falgoon_nursery}
+      DATABASE_URL_SYNC: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-secureprodpassword2026}@postgres:5432/${POSTGRES_DB:-falgoon_nursery}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-prod_falgoon_super_secret_jwt_key_secure_change_me}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@falgoonlittlestar.co.uk}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-AdminPass123!*}
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8009:8000"
+    volumes:
+      - media_uploads_prod:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.prod
+    container_name: falgoon_frontend_prod
+    ports:
+      - "3009:3000"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  postgres_data_prod:
+  media_uploads_prod:

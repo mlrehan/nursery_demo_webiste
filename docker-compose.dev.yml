@@ -1,0 +1,68 @@
+name: nursery-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: falgoon_postgres_dev
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: falgoon_nursery
+    ports:
+      - "15732:5432"
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d falgoon_nursery"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: falgoon_backend_dev
+    environment:
+      ENVIRONMENT: development
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: falgoon_nursery
+      DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@postgres:5432/falgoon_nursery
+      DATABASE_URL_SYNC: postgresql://postgres:postgrespassword@postgres:5432/falgoon_nursery
+      JWT_SECRET_KEY: dev_falgoon_secret_jwt_key_2026
+      INITIAL_ADMIN_EMAIL: admin@falgoonlittlestar.co.uk
+      INITIAL_ADMIN_PASSWORD: AdminPass123!*
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8009:8000"
+    volumes:
+      - ./backend:/app
+      - media_uploads_dev:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.dev
+    container_name: falgoon_frontend_dev
+    environment:
+      VITE_API_URL: http://localhost:8009
+    ports:
+      - "3009:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data_dev:
+  media_uploads_dev:
