@@ -101,7 +101,9 @@ if [ "$ENVIRONMENT" = "production" ]; then
     exec python -m uvicorn app.main:app \
         --host 0.0.0.0 \
         --port "$BACKEND_PORT" \
-        --workers "$UVICORN_WORKERS"
+        --workers "$UVICORN_WORKERS" \
+        --proxy-headers \
+        --forwarded-allow-ips="*"
 else
     echo "🚀 Starting FastAPI server in development mode..."
     echo "🔌 Port : $BACKEND_PORT"

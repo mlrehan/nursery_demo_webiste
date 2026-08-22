@@ -85,8 +85,10 @@ function AppContent() {
   }
 
   const renderSectionByKey = (sectionKey: string) => {
-    switch (sectionKey) {
+    const key = (sectionKey || '').trim().toLowerCase();
+    switch (key) {
       case 'hero':
+      case 'hero_banner':
         return (
           <Hero
             key="hero"
@@ -96,10 +98,14 @@ function AppContent() {
           />
         );
       case 'quick_info':
+      case 'quickinfo':
+      case 'quick_info_strip':
         return <QuickInfoStrip key="quick_info" />;
       case 'about':
+      case 'about_philosophy':
         return <AboutSection key="about" onOpenTour={handleOpenTour} />;
       case 'rooms':
+      case 'rooms_showcase':
         return (
           <RoomsSection
             key="rooms"
@@ -108,16 +114,23 @@ function AppContent() {
           />
         );
       case 'facilities':
+      case 'facilities_grid':
         return <FacilitiesSection key="facilities" onOpenTour={handleOpenTour} />;
       case 'eyfs':
+      case 'eyfs_curriculum':
         return <EYFSSection key="eyfs" onOpenTour={handleOpenTour} />;
       case 'routines':
+      case 'daily_routines':
+      case 'daily_routine':
         return <DailyRoutineSection key="routines" />;
       case 'meals':
+      case 'meals_nutrition':
         return <MealsNutritionSection key="meals" onOpenTour={handleOpenTour} />;
       case 'outdoor':
+      case 'outdoor_play':
         return <OutdoorPlaySection key="outdoor" onOpenTour={handleOpenTour} />;
       case 'safeguarding':
+      case 'safeguarding_security':
         return (
           <SafeguardingSection
             key="safeguarding"
@@ -126,6 +139,7 @@ function AppContent() {
           />
         );
       case 'parents':
+      case 'parent_partnership':
         return (
           <ParentPartnershipSection
             key="parents"
@@ -134,6 +148,7 @@ function AppContent() {
           />
         );
       case 'fees':
+      case 'fees_funding':
         return (
           <FeesFundingSection
             key="fees"
@@ -142,6 +157,7 @@ function AppContent() {
           />
         );
       case 'admissions':
+      case 'admissions_process':
         return (
           <AdmissionsSection
             key="admissions"
@@ -150,6 +166,7 @@ function AppContent() {
           />
         );
       case 'seasonal':
+      case 'seasonal_banner':
         return (
           <SeasonalBanner
             key="seasonal"
@@ -158,22 +175,33 @@ function AppContent() {
           />
         );
       case 'tour_booking':
+      case 'tour':
+      case 'tour_booking_form':
         return <TourBookingSection key="tour_booking" onSuccess={() => {}} />;
       case 'testimonials':
+      case 'testimonials_carousel':
         return <TestimonialsSection key="testimonials" onOpenEnquiry={handleOpenEnquiry} />;
       case 'gallery':
+      case 'photo_gallery':
         return <GallerySection key="gallery" />;
       case 'faqs':
+      case 'faqs_accordion':
         return <FAQSection key="faqs" onOpenEnquiry={handleOpenEnquiry} />;
       case 'news':
+      case 'news_and_events':
         return <NewsEventsSection key="news" onOpenEnquiry={handleOpenEnquiry} />;
       case 'policies':
+      case 'policies_downloads':
         return <PoliciesSection key="policies" onOpenEnquiry={handleOpenEnquiry} />;
       case 'careers':
+      case 'careers_section':
         return <CareersSection key="careers" onOpenEnquiry={handleOpenEnquiry} />;
       case 'location':
+      case 'location_contact':
         return <LocationSection key="location" onOpenTour={handleOpenTour} />;
       case 'final_cta':
+      case 'finalcta':
+      case 'final_call_to_action':
         return (
           <FinalCTA
             key="final_cta"
@@ -202,9 +230,9 @@ function AppContent() {
         {/* Render sections dynamically driven by CMS, sorting by sortOrder and filtering isVisible */}
         {sections && sections.length > 0
           ? sections
-              .filter((sec) => sec.isVisible !== false)
-              .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-              .map((sec) => renderSectionByKey(sec.sectionKey))
+              .filter((sec) => sec.isVisible !== false && (sec as any).is_visible !== false)
+              .sort((a, b) => ((a.sortOrder ?? (a as any).sort_order ?? 0) - (b.sortOrder ?? (b as any).sort_order ?? 0)))
+              .map((sec) => renderSectionByKey(sec.sectionKey || (sec as any).section_key || sec.sectionType || (sec as any).section_type))
           : (
             <>
               <Hero onOpenTour={handleOpenTour} onOpenEnquiry={handleOpenEnquiry} onNavigateSection={handleNavigateSection} />

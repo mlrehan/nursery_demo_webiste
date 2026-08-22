@@ -280,7 +280,13 @@ class NurseryApiClient {
   private token: string | null = null;
 
   constructor() {
-    this.token = localStorage.getItem('falgoon_auth_token');
+    const storedToken = localStorage.getItem('falgoon_auth_token');
+    if (storedToken && storedToken !== 'null' && storedToken !== 'undefined' && storedToken.trim() !== '') {
+      this.token = storedToken;
+    } else {
+      this.token = null;
+      localStorage.removeItem('falgoon_auth_token');
+    }
   }
 
   private getStorageKey(key: string): string {
@@ -306,16 +312,29 @@ class NurseryApiClient {
   }
 
   public setToken(token: string | null) {
-    this.token = token;
-    if (token) {
+    if (token && token !== 'null' && token !== 'undefined' && token.trim() !== '') {
+      this.token = token;
       localStorage.setItem('falgoon_auth_token', token);
     } else {
+      this.token = null;
       localStorage.removeItem('falgoon_auth_token');
     }
   }
 
   public getToken(): string | null {
-    return this.token || localStorage.getItem('falgoon_auth_token');
+    const tok = this.token || localStorage.getItem('falgoon_auth_token');
+    if (!tok || tok === 'null' || tok === 'undefined' || tok.trim() === '') {
+      return null;
+    }
+    return tok;
+  }
+
+  public getAuthHeaders(): Record<string, string> {
+    const token = this.getToken();
+    if (token) {
+      return { 'Authorization': `Bearer ${token}` };
+    }
+    return {};
   }
 
   // -------------------------------------------------------------
@@ -380,7 +399,11 @@ class NurseryApiClient {
   }
 
   getCurrentUser(): AuthUser | null {
-    return this.readLocalStorage<AuthUser | null>('current_user', sampleUsers[0]);
+    const stored = this.readLocalStorage<AuthUser | null>('current_user', null);
+    if (stored && this.getToken()) {
+      return stored;
+    }
+    return null;
   }
 
   logout(): void {
@@ -389,6 +412,220 @@ class NurseryApiClient {
   }
 
   // -------------------------------------------------------------
+  // Data Mappers for robust resilience
+  // -------------------------------------------------------------
+  private mapAnnouncement(rawAnn: any): AnnouncementItem {
+    if (!rawAnn) return this.readLocalStorage('announcement', defaultAnnouncement);
+    return {
+      id: rawAnn.id || 'ann-1',
+      title: rawAnn.title || 'London Early Years Excellence',
+      message: rawAnn.message || '',
+      badgeText: rawAnn.badge_text ?? rawAnn.badgeText ?? 'London Day Nursery',
+      linkUrl: rawAnn.link_url ?? rawAnn.linkUrl ?? '#fees',
+      linkLabel: rawAnn.link_label ?? rawAnn.linkLabel ?? 'Funded Hours Accepted',
+      isExternal: rawAnn.is_external !== undefined ? Boolean(rawAnn.is_external) : (rawAnn.isExternal !== undefined ? Boolean(rawAnn.isExternal) : false),
+      bgColor: rawAnn.bg_color ?? rawAnn.bgColor ?? '#FFF4CF',
+      textColor: rawAnn.text_color ?? rawAnn.textColor ?? '#263638',
+      iconName: rawAnn.icon_name ?? rawAnn.iconName ?? 'Sparkles',
+      isDismissible: rawAnn.is_dismissible !== undefined ? Boolean(rawAnn.is_dismissible) : (rawAnn.isDismissible !== undefined ? Boolean(rawAnn.isDismissible) : true),
+      isActive: rawAnn.is_active !== undefined ? Boolean(rawAnn.is_active) : (rawAnn.isActive !== undefined ? Boolean(rawAnn.isActive) : true),
+      priority: rawAnn.priority ?? 1,
+      version: rawAnn.version ?? 1,
+      startDate: rawAnn.start_date ?? rawAnn.startDate,
+      endDate: rawAnn.end_date ?? rawAnn.endDate
+    };
+  }
+
+  private mapSections(rawSections: any[]): PageSectionItem[] {
+    if (!Array.isArray(rawSections) || rawSections.length === 0) {
+      return this.readLocalStorage('sections', defaultPageSections);
+    }
+    return rawSections.map((s: any) => ({
+      id: s.id || `sec-${s.section_key || s.sectionKey || Math.random().toString(36).substr(2, 9)}`,
+      sectionKey: s.section_key ?? s.sectionKey ?? 'hero',
+      sectionType: s.section_type ?? s.sectionType ?? 'hero_banner',
+      variant: s.variant ?? 'default',
+      title: s.title ?? '',
+      subtitle: s.subtitle ?? '',
+      badge: s.badge ?? '',
+      sortOrder: s.sort_order ?? s.sortOrder ?? 0,
+      isVisible: s.is_visible !== undefined ? Boolean(s.is_visible) : (s.isVisible !== undefined ? Boolean(s.isVisible) : true),
+      status: s.status ?? 'published',
+      content: s.content,
+      items: s.items,
+      cta: s.cta,
+      settings: s.settings
+    }));
+  }
+
+  private mapRooms(rawRooms: any[]): RoomInfo[] {
+    if (!Array.isArray(rawRooms) || rawRooms.length === 0) {
+      return this.readLocalStorage('rooms', defaultRoomsData);
+    }
+    return rawRooms.map((r: any) => {
+      const defaultMatched = defaultRoomsData.find(dr => dr.id === (r.room_code || r.id)) || defaultRoomsData[0];
+      return {
+        id: r.room_code || r.id || defaultMatched.id,
+        roomCode: r.room_code || r.roomCode || defaultMatched.roomCode,
+        name: r.name || defaultMatched.name,
+        shortTitle: r.short_title || r.shortTitle || defaultMatched.shortTitle,
+        subtitle: r.subtitle || defaultMatched.subtitle,
+        ageGroup: r.age_group || r.age_range || r.ageGroup || defaultMatched.ageGroup,
+        accentColor: r.accent_color || r.accentColor || defaultMatched.accentColor,
+        badgeBg: r.badge_bg || r.badgeBg || defaultMatched.badgeBg,
+        bgLight: r.bg_light || r.bgLight || defaultMatched.bgLight,
+        borderColor: r.border_color || r.borderColor || defaultMatched.borderColor,
+        image: r.image_url || r.image || defaultMatched.image,
+        featuredMediaId: r.featured_media_id || r.featuredMediaId,
+        additionalImages: Array.isArray(r.additional_images) && r.additional_images.length > 0 ? r.additional_images : (Array.isArray(r.additionalImages) && r.additionalImages.length > 0 ? r.additionalImages : defaultMatched.additionalImages || []),
+        shortDescription: r.short_description || r.shortDescription || defaultMatched.shortDescription,
+        fullDescription: r.full_description || r.fullDescription || defaultMatched.fullDescription,
+        keyFeatures: Array.isArray(r.key_features) && r.key_features.length > 0 ? r.key_features : (Array.isArray(r.keyFeatures) && r.keyFeatures.length > 0 ? r.keyFeatures : defaultMatched.keyFeatures),
+        features: Array.isArray(r.features) && r.features.length > 0 ? r.features : defaultMatched.features,
+        activities: Array.isArray(r.activities) && r.activities.length > 0 ? r.activities : defaultMatched.activities,
+        dailyRhythm: Array.isArray(r.daily_rhythm) && r.daily_rhythm.length > 0 ? r.daily_rhythm : (Array.isArray(r.dailyRhythm) && r.dailyRhythm.length > 0 ? r.dailyRhythm : defaultMatched.dailyRhythm),
+        staffRatio: r.staff_ratio || r.ratio || r.staffRatio || defaultMatched.staffRatio,
+        capacity: r.capacity || defaultMatched.capacity,
+        settlingApproach: r.settling_approach || r.settlingApproach || defaultMatched.settlingApproach,
+        routineHighlight: r.routine_highlight || r.routineHighlight || defaultMatched.routineHighlight,
+        learningFocus: r.learning_focus || r.learningFocus || defaultMatched.learningFocus,
+        environmentInfo: r.environment_info || r.environmentInfo || defaultMatched.environmentInfo,
+        routineInfo: r.routine_info || r.routineInfo || defaultMatched.routineInfo,
+        sortOrder: r.sort_order ?? r.sortOrder ?? defaultMatched.sortOrder,
+        isActive: r.is_active !== undefined ? Boolean(r.is_active) : (r.isActive !== undefined ? Boolean(r.isActive) : true),
+        isPublished: r.is_published !== undefined ? Boolean(r.is_published) : (r.isPublished !== undefined ? Boolean(r.isPublished) : true),
+        cta: r.cta || defaultMatched.cta
+      };
+    });
+  }
+
+  private mapTestimonials(rawTestimonials: any[]): TestimonialItem[] {
+    if (!Array.isArray(rawTestimonials) || rawTestimonials.length === 0) {
+      return this.readLocalStorage('testimonials', defaultTestimonialsData);
+    }
+    return rawTestimonials.map((t: any, idx: number) => {
+      const def = defaultTestimonialsData[idx % defaultTestimonialsData.length];
+      return {
+        id: t.id || `test-${idx + 1}`,
+        parentQuote: t.quote_text || t.quote || t.parentQuote || def?.parentQuote || '',
+        childStage: t.child_info || t.childStage || t.role_or_relation || def?.childStage || 'Parent',
+        location: t.author_name || t.location || def?.location || 'London Family',
+        familyNote: t.role_or_relation || t.familyNote || def?.familyNote || 'Registered Family'
+      };
+    });
+  }
+
+  private mapFaqs(rawFaqs: any[]): FAQItem[] {
+    if (!Array.isArray(rawFaqs) || rawFaqs.length === 0) {
+      return this.readLocalStorage('faqs', defaultFaqItemsData);
+    }
+    return rawFaqs.map((f: any, idx: number) => ({
+      id: f.id || `faq-${idx + 1}`,
+      question: f.question || '',
+      answer: f.answer || '',
+      category: f.category || 'general'
+    }));
+  }
+
+  private mapNews(rawNews: any[]): NewsItem[] {
+    if (!Array.isArray(rawNews) || rawNews.length === 0) {
+      return this.readLocalStorage('news', defaultNewsItemsData);
+    }
+    return rawNews.map((n: any, idx: number) => {
+      const def = defaultNewsItemsData[idx % defaultNewsItemsData.length];
+      return {
+        id: n.id || `news-${idx + 1}`,
+        title: n.title || def?.title || '',
+        excerpt: n.excerpt || n.summary || def?.excerpt || '',
+        date: n.published_date || n.date || def?.date || new Date().toISOString().split('T')[0],
+        category: n.category_name || n.category || def?.category || 'Community',
+        readTime: n.read_time || n.readTime || def?.readTime || '3 min read',
+        tag: n.tag || n.category_name || n.category || def?.tag || 'Notice'
+      };
+    });
+  }
+
+  private mapPolicies(rawPolicies: any[]): PolicyItem[] {
+    if (!Array.isArray(rawPolicies) || rawPolicies.length === 0) {
+      return this.readLocalStorage('policies', defaultPolicyItemsData);
+    }
+    return rawPolicies.map((p: any, idx: number) => ({
+      id: p.id || `pol-${idx + 1}`,
+      title: p.title || '',
+      category: p.category_name || p.category || 'Safeguarding & Welfare',
+      lastReviewed: p.last_reviewed || p.lastReviewed || 'Annual Review (Current)',
+      description: p.description || '',
+      status: p.status || 'Standard Nursery Policy'
+    }));
+  }
+
+  private mapEyfs(rawEyfs: any[]): EYFSArea[] {
+    if (!Array.isArray(rawEyfs) || rawEyfs.length === 0) {
+      return defaultEyfsAreasData;
+    }
+    return rawEyfs.map((e: any, idx: number) => {
+      const def = defaultEyfsAreasData[idx % defaultEyfsAreasData.length];
+      return {
+        id: e.area_code || e.id || `eyfs-${idx + 1}`,
+        name: e.name || e.title || def?.name || '',
+        category: e.category || def?.category || 'Prime',
+        icon: e.icon_name || e.icon || def?.icon || 'Sparkles',
+        description: e.description || def?.description || '',
+        activities: Array.isArray(e.activities) && e.activities.length > 0 ? e.activities : (def?.activities || [])
+      };
+    });
+  }
+
+  private mapRoutines(rawRoutines: any[]): DailyRoutineStep[] {
+    if (!Array.isArray(rawRoutines) || rawRoutines.length === 0) {
+      return this.readLocalStorage('routines', defaultDailyRoutineData);
+    }
+    return rawRoutines.map((r: any, idx: number) => ({
+      id: r.id || `routine-${idx + 1}`,
+      timeSlot: r.time_slot || r.timeSlot || '08:00 – 09:00',
+      title: r.title || '',
+      description: r.description || '',
+      icon: r.icon_name || r.icon || 'Sun',
+      category: r.category || 'learning',
+      roomStage: r.room_stage || r.roomStage || 'all',
+      sortOrder: r.sort_order ?? r.sortOrder ?? idx,
+      isActive: r.is_active !== undefined ? Boolean(r.is_active) : (r.isActive !== undefined ? Boolean(r.isActive) : true)
+    }));
+  }
+
+  private mapSafeguarding(rawSafeguarding: any[]): SafeguardingPillar[] {
+    if (!Array.isArray(rawSafeguarding) || rawSafeguarding.length === 0) {
+      return defaultSafeguardingPillarsData;
+    }
+    return rawSafeguarding.map((s: any, idx: number) => {
+      const def = defaultSafeguardingPillarsData[idx % defaultSafeguardingPillarsData.length];
+      return {
+        title: s.title || def?.title || '',
+        description: s.description || def?.description || '',
+        icon: s.icon_name || s.icon || def?.icon || 'ShieldCheck',
+        highlights: Array.isArray(s.highlights) && s.highlights.length > 0 ? s.highlights : (def?.highlights || [])
+      };
+    });
+  }
+
+  private mapGallery(rawGallery: any[]): GalleryImageItem[] {
+    if (!Array.isArray(rawGallery) || rawGallery.length === 0) {
+      return this.readLocalStorage('gallery', defaultGalleryImagesData);
+    }
+    return rawGallery.map((g: any, idx: number) => ({
+      id: g.id || `gal-${idx + 1}`,
+      mediaId: g.media_id || g.mediaId,
+      src: g.image_url || g.src || g.url || defaultGalleryImagesData[idx % defaultGalleryImagesData.length]?.src || '',
+      alt: g.alt_text || g.alt || g.title || 'Nursery activity',
+      title: g.title || 'Nursery Activity',
+      category: g.category || 'creative',
+      caption: g.caption || '',
+      sortOrder: g.sort_order ?? g.sortOrder ?? idx,
+      isVisible: g.is_visible !== undefined ? Boolean(g.is_visible) : (g.isVisible !== undefined ? Boolean(g.isVisible) : true),
+      isPublished: g.is_published !== undefined ? Boolean(g.is_published) : (g.isPublished !== undefined ? Boolean(g.isPublished) : true)
+    }));
+  }
+
   // -------------------------------------------------------------
   // Public Site Data Loader
   // -------------------------------------------------------------
@@ -397,50 +634,28 @@ class NurseryApiClient {
       const res = await fetch(`${API_BASE}/public/site`);
       if (res.ok) {
         const data = await res.json();
-        const rawAnn = data.announcement;
-        const mappedAnnouncement: AnnouncementItem = rawAnn
-          ? {
-              id: rawAnn.id || 'ann-1',
-              title: rawAnn.title || 'London Early Years Excellence',
-              message: rawAnn.message || '',
-              badgeText: rawAnn.badge_text ?? rawAnn.badgeText ?? 'London Day Nursery',
-              linkUrl: rawAnn.link_url ?? rawAnn.linkUrl ?? '#fees',
-              linkLabel: rawAnn.link_label ?? rawAnn.linkLabel ?? 'Funded Hours Accepted',
-              isExternal: rawAnn.is_external ?? rawAnn.isExternal ?? false,
-              bgColor: rawAnn.bg_color ?? rawAnn.bgColor ?? '#FFF4CF',
-              textColor: rawAnn.text_color ?? rawAnn.textColor ?? '#263638',
-              iconName: rawAnn.icon_name ?? rawAnn.iconName ?? 'Sparkles',
-              isDismissible: rawAnn.is_dismissible ?? rawAnn.isDismissible ?? true,
-              isActive: rawAnn.is_active !== undefined ? Boolean(rawAnn.is_active) : (rawAnn.isActive !== undefined ? Boolean(rawAnn.isActive) : true),
-              priority: rawAnn.priority ?? 1,
-              version: rawAnn.version ?? 1,
-              startDate: rawAnn.start_date ?? rawAnn.startDate,
-              endDate: rawAnn.end_date ?? rawAnn.endDate
-            }
-          : this.readLocalStorage('announcement', defaultAnnouncement);
-
         return {
           settings: data.settings ? { ...defaultNurseryConfig, ...data.settings } : this.readLocalStorage('settings', defaultNurseryConfig),
           theme: data.theme ? { ...defaultThemeSettings, ...data.theme } : this.readLocalStorage('theme', defaultThemeSettings),
-          announcement: mappedAnnouncement,
-          sections: data.page?.sections ? data.page.sections : this.readLocalStorage('sections', defaultPageSections),
-          rooms: data.rooms || defaultRoomsData,
+          announcement: this.mapAnnouncement(data.announcement),
+          sections: this.mapSections(data.page?.sections),
+          rooms: this.mapRooms(data.rooms),
           facilities: data.facilities || [],
-          eyfs: data.eyfs || defaultEyfsAreasData,
-          routines: data.routines || defaultDailyRoutineData,
+          eyfs: this.mapEyfs(data.eyfs),
+          routines: this.mapRoutines(data.routines),
           meals: data.meals || defaultMealsFeaturesData,
-          safeguarding: data.safeguarding || defaultSafeguardingPillarsData,
+          safeguarding: this.mapSafeguarding(data.safeguarding),
           team_roles: data.team_roles || defaultTeamRolesData,
-          testimonials: data.testimonials || defaultTestimonialsData,
-          faqs: data.faqs || defaultFaqItemsData,
-          news: data.news || defaultNewsItemsData,
-          policies: data.policies || defaultPolicyItemsData,
-          gallery: data.gallery || defaultGalleryImagesData,
+          testimonials: this.mapTestimonials(data.testimonials),
+          faqs: this.mapFaqs(data.faqs),
+          news: this.mapNews(data.news),
+          policies: this.mapPolicies(data.policies),
+          gallery: this.mapGallery(data.gallery),
           media: await this.getMediaLibrary()
         };
       }
     } catch (e) {
-      // Fallback
+      // Fallback seamlessly to local defaults
     }
 
     return {
@@ -472,12 +687,15 @@ class NurseryApiClient {
     const updated = { ...current, ...settings };
     this.writeLocalStorage('settings', updated);
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/settings`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify(updated)
       });
@@ -489,12 +707,15 @@ class NurseryApiClient {
     const updated = { ...current, ...theme };
     this.writeLocalStorage('theme', updated);
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/theme`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify(updated)
       });
@@ -508,6 +729,9 @@ class NurseryApiClient {
     const current = this.readLocalStorage<AnnouncementItem>('announcement', defaultAnnouncement);
     const updated = { ...current, ...announcement };
     this.writeLocalStorage('announcement', updated);
+
+    const token = this.getToken();
+    if (!token) return;
 
     const payload = {
       title: updated.title || 'London Early Years Excellence',
@@ -533,7 +757,7 @@ class NurseryApiClient {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${this.getToken()}`
+            ...this.getAuthHeaders()
           },
           body: JSON.stringify(payload)
         });
@@ -542,7 +766,7 @@ class NurseryApiClient {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${this.getToken()}`
+            ...this.getAuthHeaders()
           },
           body: JSON.stringify(payload)
         });
@@ -555,12 +779,15 @@ class NurseryApiClient {
   // -------------------------------------------------------------
   async saveSections(sections: PageSectionItem[]): Promise<void> {
     this.writeLocalStorage('sections', sections);
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/sections/reorder`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify(sections.map((s, idx) => ({ id: s.id, sort_order: idx, is_visible: s.isVisible, variant: s.variant, status: s.status })))
       });
@@ -575,18 +802,7 @@ class NurseryApiClient {
       const res = await fetch(`${API_BASE}/public/gallery`);
       if (res.ok) {
         const data = await res.json();
-        return data.map((item: any) => ({
-          id: item.id,
-          mediaId: item.media_id,
-          src: item.image_url,
-          alt: item.alt_text || item.title,
-          title: item.title,
-          category: item.category || 'creative',
-          caption: item.caption || '',
-          sortOrder: item.sort_order,
-          isVisible: item.is_visible,
-          isPublished: item.is_published
-        }));
+        return this.mapGallery(data);
       }
     } catch (e) {}
     return this.readLocalStorage<GalleryImageItem[]>('gallery', defaultGalleryImagesData);
@@ -594,12 +810,15 @@ class NurseryApiClient {
 
   async saveGalleryItems(items: GalleryImageItem[]): Promise<void> {
     this.writeLocalStorage('gallery', items);
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/cms/gallery/reorder`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify({ item_ids: items.map(i => i.id) })
       });
@@ -623,12 +842,15 @@ class NurseryApiClient {
     const updated = [...current, newItem];
     this.writeLocalStorage('gallery', updated);
 
+    const token = this.getToken();
+    if (!token) return newItem;
+
     try {
       const res = await fetch(`${API_BASE}/admin/cms/gallery`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify({
           media_id: newItem.mediaId,
@@ -659,12 +881,15 @@ class NurseryApiClient {
       this.writeLocalStorage('gallery', current);
     }
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/cms/gallery/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify({
           image_url: updates.src,
@@ -685,11 +910,14 @@ class NurseryApiClient {
     const updated = current.filter(i => i.id !== id);
     this.writeLocalStorage('gallery', updated);
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/cms/gallery/${id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         }
       });
     } catch (e) {}
@@ -703,38 +931,7 @@ class NurseryApiClient {
       const res = await fetch(`${API_BASE}/public/rooms`);
       if (res.ok) {
         const data = await res.json();
-        return data.map((r: any) => ({
-          id: r.room_code || r.id,
-          roomCode: r.room_code,
-          name: r.name,
-          shortTitle: r.short_title,
-          subtitle: r.subtitle,
-          ageGroup: r.age_group || r.age_range,
-          accentColor: r.accent_color || '#159EAA',
-          badgeBg: r.badge_bg || 'bg-[#DDF4F2] text-[#087681]',
-          bgLight: r.bg_light || 'bg-[#F4FBFA]',
-          borderColor: r.border_color || 'border-[#DDF4F2]',
-          image: r.image_url || '/uploads/hero_nursery_children_1787119109178.jpg',
-          featuredMediaId: r.featured_media_id,
-          additionalImages: r.additional_images || [],
-          shortDescription: r.short_description || '',
-          fullDescription: r.full_description || '',
-          keyFeatures: r.key_features || [],
-          features: r.features || [],
-          activities: r.activities || [],
-          dailyRhythm: r.daily_rhythm || [],
-          learningFocus: r.learning_focus || '',
-          environmentInfo: r.environment_info || '',
-          routineInfo: r.routine_info || '',
-          staffRatio: r.staff_ratio || '',
-          capacity: r.capacity || '',
-          settlingApproach: r.settling_approach || '',
-          routineHighlight: r.routine_highlight || '',
-          sortOrder: r.sort_order,
-          isActive: r.is_active,
-          isPublished: r.is_published,
-          cta: r.cta || { label: 'Book a Tour', url: '#book-a-tour' }
-        }));
+        return this.mapRooms(data);
       }
     } catch (e) {}
     return this.readLocalStorage<RoomInfo[]>('rooms', defaultRoomsData);
@@ -750,6 +947,9 @@ class NurseryApiClient {
     }
     this.writeLocalStorage('rooms', current);
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       const endpoint = index !== -1 ? `${API_BASE}/admin/cms/rooms/${room.id}` : `${API_BASE}/admin/cms/rooms`;
       const method = index !== -1 ? 'PUT' : 'POST';
@@ -757,7 +957,7 @@ class NurseryApiClient {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify({
           name: room.name,
@@ -802,17 +1002,7 @@ class NurseryApiClient {
       const res = await fetch(`${API_BASE}/public/daily-routine`);
       if (res.ok) {
         const data = await res.json();
-        return data.map((s: any) => ({
-          id: s.id,
-          timeSlot: s.time_slot,
-          title: s.title,
-          description: s.description,
-          icon: s.icon || 'Clock',
-          category: s.category || 'learning',
-          roomStage: s.room_stage || 'all',
-          sortOrder: s.sort_order,
-          isActive: s.is_active
-        }));
+        return this.mapRoutines(data);
       }
     } catch (e) {}
     return this.readLocalStorage<DailyRoutineStep[]>('routines', defaultDailyRoutineData);
@@ -820,12 +1010,15 @@ class NurseryApiClient {
 
   async saveDailyRoutineSteps(steps: DailyRoutineStep[]): Promise<void> {
     this.writeLocalStorage('routines', steps);
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/cms/daily-routine/reorder`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify({ item_ids: steps.map(s => s.id || s.timeSlot) })
       });
@@ -849,18 +1042,21 @@ class NurseryApiClient {
   // Dynamic CMS: Media Library Management
   // -------------------------------------------------------------
   async getMediaLibrary(): Promise<MediaItem[]> {
-    try {
-      const res = await fetch(`${API_BASE}/admin/media`, {
-        headers: { 'Authorization': `Bearer ${this.getToken()}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          this.writeLocalStorage('media_library', data);
-          return data;
+    const token = this.getToken();
+    if (token) {
+      try {
+        const res = await fetch(`${API_BASE}/admin/media`, {
+          headers: { ...this.getAuthHeaders() }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            this.writeLocalStorage('media_library', data);
+            return data;
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
     const defaultMedia: MediaItem[] = [
       { id: 'm-1', filename: 'hero_nursery_children_1787119109178.jpg', originalName: 'hero_nursery_children.jpg', url: '/uploads/hero_nursery_children_1787119109178.jpg', mimeType: 'image/jpeg', fileSizeBytes: 154000, altText: 'Happy children engaged with wooden educational toys in sunlit nursery', title: 'Hero Nursery Children & Play', category: 'hero', createdAt: '2026-04-01T10:00:00Z' },
@@ -897,12 +1093,15 @@ class NurseryApiClient {
     const updated = [newItem, ...current];
     this.saveMediaLibrary(updated);
 
+    const token = this.getToken();
+    if (!token) return newItem;
+
     try {
       await fetch(`${API_BASE}/admin/media`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify(newItem)
       });
@@ -916,12 +1115,15 @@ class NurseryApiClient {
     const updated = current.map(item => item.id === id ? { ...item, ...updates } : item);
     this.saveMediaLibrary(updated);
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/media/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         },
         body: JSON.stringify(updates)
       });
@@ -933,11 +1135,14 @@ class NurseryApiClient {
     const updated = current.filter(item => item.id !== id);
     this.saveMediaLibrary(updated);
 
+    const token = this.getToken();
+    if (!token) return;
+
     try {
       await fetch(`${API_BASE}/admin/media/${id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${this.getToken()}`
+          ...this.getAuthHeaders()
         }
       });
     } catch (e) {}
