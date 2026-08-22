@@ -268,7 +268,9 @@ const resolveApiBase = (): string => {
     return 'http://localhost:8000/api/v1';
   }
   const clean = envUrl.trim().replace(/\/+$/, '');
-  return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+  if (clean.endsWith('/api/v1')) return clean;
+  if (clean.endsWith('/api')) return `${clean}/v1`;
+  return `${clean}/api/v1`;
 };
 
 const API_BASE = resolveApiBase();
