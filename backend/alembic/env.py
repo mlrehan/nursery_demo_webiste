@@ -21,9 +21,6 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 def get_url():
-    print("========================================")
-    print(settings.DATABASE_URL_SYNC)
-    print("========================================")
     return settings.DATABASE_URL_SYNC
 
 def run_migrations_offline() -> None:

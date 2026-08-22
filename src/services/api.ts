@@ -262,7 +262,16 @@ export interface StoredEnquiryItem {
   rawPayload?: any;
 }
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api/v1';
+const resolveApiBase = (): string => {
+  const envUrl: string | undefined = (import.meta as any).env?.VITE_API_URL;
+  if (!envUrl || envUrl.trim() === '') {
+    return 'http://localhost:8000/api/v1';
+  }
+  const clean = envUrl.trim().replace(/\/+$/, '');
+  return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+};
+
+const API_BASE = resolveApiBase();
 
 class NurseryApiClient {
   private isBackendAvailable: boolean | null = null;
@@ -378,6 +387,7 @@ class NurseryApiClient {
   }
 
   // -------------------------------------------------------------
+  // -------------------------------------------------------------
   // Public Site Data Loader
   // -------------------------------------------------------------
   async fetchSiteData(): Promise<any> {
@@ -385,10 +395,32 @@ class NurseryApiClient {
       const res = await fetch(`${API_BASE}/public/site`);
       if (res.ok) {
         const data = await res.json();
+        const rawAnn = data.announcement;
+        const mappedAnnouncement: AnnouncementItem = rawAnn
+          ? {
+              id: rawAnn.id || 'ann-1',
+              title: rawAnn.title || 'London Early Years Excellence',
+              message: rawAnn.message || '',
+              badgeText: rawAnn.badge_text ?? rawAnn.badgeText ?? 'London Day Nursery',
+              linkUrl: rawAnn.link_url ?? rawAnn.linkUrl ?? '#fees',
+              linkLabel: rawAnn.link_label ?? rawAnn.linkLabel ?? 'Funded Hours Accepted',
+              isExternal: rawAnn.is_external ?? rawAnn.isExternal ?? false,
+              bgColor: rawAnn.bg_color ?? rawAnn.bgColor ?? '#FFF4CF',
+              textColor: rawAnn.text_color ?? rawAnn.textColor ?? '#263638',
+              iconName: rawAnn.icon_name ?? rawAnn.iconName ?? 'Sparkles',
+              isDismissible: rawAnn.is_dismissible ?? rawAnn.isDismissible ?? true,
+              isActive: rawAnn.is_active !== undefined ? Boolean(rawAnn.is_active) : (rawAnn.isActive !== undefined ? Boolean(rawAnn.isActive) : true),
+              priority: rawAnn.priority ?? 1,
+              version: rawAnn.version ?? 1,
+              startDate: rawAnn.start_date ?? rawAnn.startDate,
+              endDate: rawAnn.end_date ?? rawAnn.endDate
+            }
+          : this.readLocalStorage('announcement', defaultAnnouncement);
+
         return {
           settings: data.settings ? { ...defaultNurseryConfig, ...data.settings } : this.readLocalStorage('settings', defaultNurseryConfig),
           theme: data.theme ? { ...defaultThemeSettings, ...data.theme } : this.readLocalStorage('theme', defaultThemeSettings),
-          announcement: data.announcement ? { ...defaultAnnouncement, ...data.announcement } : this.readLocalStorage('announcement', defaultAnnouncement),
+          announcement: mappedAnnouncement,
           sections: data.page?.sections ? data.page.sections : this.readLocalStorage('sections', defaultPageSections),
           rooms: data.rooms || defaultRoomsData,
           facilities: data.facilities || [],
@@ -475,15 +507,44 @@ class NurseryApiClient {
     const updated = { ...current, ...announcement };
     this.writeLocalStorage('announcement', updated);
 
+    const payload = {
+      title: updated.title || 'London Early Years Excellence',
+      message: updated.message || '',
+      badge_text: updated.badgeText || '',
+      link_url: updated.linkUrl || '',
+      link_label: updated.linkLabel || '',
+      is_external: Boolean(updated.isExternal),
+      bg_color: updated.bgColor || '#FFF4CF',
+      text_color: updated.textColor || '#263638',
+      icon_name: updated.iconName || 'Sparkles',
+      is_dismissible: updated.isDismissible !== false,
+      is_active: Boolean(updated.isActive),
+      priority: updated.priority || 1,
+      version: updated.version || 1,
+      start_date: updated.startDate || null,
+      end_date: updated.endDate || null
+    };
+
     try {
-      await fetch(`${API_BASE}/admin/announcements`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.getToken()}`
-        },
-        body: JSON.stringify(updated)
-      });
+      if (updated.id && !updated.id.startsWith('ann-')) {
+        await fetch(`${API_BASE}/admin/announcements/${updated.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${this.getToken()}`
+          },
+          body: JSON.stringify(payload)
+        });
+      } else {
+        await fetch(`${API_BASE}/admin/announcements`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${this.getToken()}`
+          },
+          body: JSON.stringify(payload)
+        });
+      }
     } catch (e) {}
   }
 

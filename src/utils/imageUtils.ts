@@ -1,3 +1,4 @@
+import type React from 'react';
 import { nurseryImages } from '../data/nurseryConfig';
 
 // Fallback lookup dictionary mapping filename or path to bundled imports

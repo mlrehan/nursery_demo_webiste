@@ -16,14 +16,18 @@ export const AnnouncementBar: React.FC<{ onNavigateSection?: (id: string) => voi
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {
-    if (!announcement || !announcement.isActive) return;
-    const dismissedVer = localStorage.getItem(`falgoon_announcement_dismissed_v${announcement.version || 1}`);
+    if (!announcement || !announcement.isActive) {
+      setIsDismissed(false);
+      return;
+    }
+    const currentVer = announcement.version || 1;
+    const dismissedVer = localStorage.getItem(`falgoon_announcement_dismissed_v${currentVer}`);
     if (dismissedVer === 'true') {
       setIsDismissed(true);
     } else {
       setIsDismissed(false);
     }
-  }, [announcement?.version, announcement?.isActive]);
+  }, [announcement?.version, announcement?.isActive, announcement?.message]);
 
   if (!announcement || !announcement.isActive || isDismissed) {
     return null;

@@ -1,0 +1,97 @@
+name: falgoon-nursery
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+
+    # Inject the root project .env directly into the container environment.
+    # No PostgreSQL container is created; the app connects to your global PostgreSQL.
+    env_file:
+      - ./.env
+
+    # These values intentionally override matching values from env_file.
+    environment:
+      ENVIRONMENT: development
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      UPLOAD_DIR: /app/uploads
+
+    ports:
+      - "8009:8009"
+
+    volumes:
+      - ./backend/uploads:/app/uploads
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import socket; s=socket.create_connection(('127.0.0.1',8009),3); s.close()\""
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      # Alembic + idempotent seeding happen before Uvicorn starts.
+      start_period: 300s
+
+    stop_grace_period: 30s
+
+    networks:
+      - nursery_network
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        # Vite values are compiled into the browser bundle at build time.
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8009}
+
+    restart: unless-stopped
+    init: true
+
+    ports:
+      - "3009:3009"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"const net=require('net');const s=net.connect(3009,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))\""
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+    stop_grace_period: 15s
+
+    networks:
+      - nursery_network
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  nursery_network:
+    driver: bridge

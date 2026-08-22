@@ -12,6 +12,7 @@ import {
   EyeOff,
   ArrowUp,
   ArrowDown,
+  ArrowRight,
   Plus,
   Trash2,
   CheckCircle,
@@ -714,12 +715,72 @@ export const AdminDashboard: React.FC = () => {
           {/* TAB 3: ANNOUNCEMENTS */}
           {activeTab === 'announcements' && (
             <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#E2ECEB] shadow-2xs space-y-6">
-              <div>
-                <h3 className="text-lg font-bold text-[#263638]">Top Announcement Bar</h3>
-                <p className="text-xs text-[#657477]">Configure the dismissible top banner that greets visitors</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-[#263638]">Top Announcement Bar</h3>
+                  <p className="text-xs text-[#657477]">Configure the dismissible top banner that greets visitors</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextActive = !announcement.isActive;
+                    updateAnnouncement({ isActive: nextActive });
+                    showToast(`Top announcement bar is now ${nextActive ? 'Active & Visible' : 'Disabled & Hidden'}`);
+                  }}
+                  className={`px-5 py-2.5 rounded-full font-bold text-xs transition-all cursor-pointer shadow-sm flex items-center gap-2 ${
+                    announcement.isActive ? 'bg-[#2E7D32] hover:bg-[#256629] text-white' : 'bg-[#D5E2E1] hover:bg-[#c2d3d2] text-[#3E4F51]'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${announcement.isActive ? 'bg-white animate-pulse' : 'bg-[#657477]'}`} />
+                  <span>{announcement.isActive ? 'Active (Live on Website)' : 'Disabled (Hidden from Website)'}</span>
+                </button>
               </div>
 
-              {/* Active Toggle */}
+              {/* Live Preview Box */}
+              <div className="p-4 rounded-2xl bg-[#F4F7F6] border border-[#E2ECEB] space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[#657477] uppercase tracking-wider">
+                  <span>Live Banner Preview</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] ${announcement.isActive ? 'bg-[#DDF4F2] text-[#087681]' : 'bg-[#E2ECEB] text-[#657477]'}`}>
+                    {announcement.isActive ? 'Status: Visible' : 'Status: Hidden'}
+                  </span>
+                </div>
+
+                <div
+                  className="w-full rounded-xl py-2 px-4 border flex items-center justify-between gap-2 text-xs transition-all"
+                  style={{
+                    backgroundColor: announcement.bgColor || '#FFF4CF',
+                    color: announcement.textColor || '#263638',
+                    borderColor: 'rgba(0,0,0,0.08)'
+                  }}
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {announcement.badgeText && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shadow-2xs"
+                        style={{
+                          backgroundColor: 'rgba(255,255,255,0.7)',
+                          color: announcement.textColor || '#263638'
+                        }}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>{announcement.badgeText}</span>
+                      </span>
+                    )}
+                    <span className="font-semibold">{announcement.message || 'Sample announcement text...'}</span>
+                    {announcement.linkLabel && (
+                      <span className="inline-flex items-center gap-1 font-bold underline cursor-pointer">
+                        <span>{announcement.linkLabel}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-1 rounded-full bg-black/5 opacity-60">
+                    <X className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Toggle Banner */}
               <div className="flex items-center justify-between p-4 rounded-2xl bg-[#FFFDF8] border border-[#F5CB59]">
                 <div>
                   <p className="font-bold text-sm text-[#263638]">Banner Display Status</p>
@@ -728,8 +789,9 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    updateAnnouncement({ isActive: !announcement.isActive });
-                    showToast(`Announcement is now ${!announcement.isActive ? 'Active' : 'Disabled'}`);
+                    const nextActive = !announcement.isActive;
+                    updateAnnouncement({ isActive: nextActive });
+                    showToast(`Announcement is now ${nextActive ? 'Active' : 'Disabled'}`);
                   }}
                   className={`px-4 py-2 rounded-full font-bold text-xs transition-all cursor-pointer ${
                     announcement.isActive ? 'bg-[#2E7D32] text-white' : 'bg-[#D5E2E1] text-[#657477]'
@@ -745,7 +807,7 @@ export const AdminDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-[#263638] mb-1">Badge Text</label>
                   <input
                     type="text"
-                    value={announcement.badgeText}
+                    value={announcement.badgeText || ''}
                     onChange={e => updateAnnouncement({ badgeText: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs focus:outline-none focus:border-[#159EAA]"
                     placeholder="e.g. London Day Nursery"
@@ -755,7 +817,7 @@ export const AdminDashboard: React.FC = () => {
                 <div>
                   <label className="block text-xs font-bold text-[#263638] mb-1">Icon Style</label>
                   <select
-                    value={announcement.iconName}
+                    value={announcement.iconName || 'Sparkles'}
                     onChange={e => updateAnnouncement({ iconName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs focus:outline-none focus:border-[#159EAA]"
                   >
@@ -771,7 +833,7 @@ export const AdminDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-[#263638] mb-1">Main Message</label>
                   <textarea
                     rows={2}
-                    value={announcement.message}
+                    value={announcement.message || ''}
                     onChange={e => updateAnnouncement({ message: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs focus:outline-none focus:border-[#159EAA]"
                     placeholder="Announcement copy..."
@@ -782,7 +844,7 @@ export const AdminDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-[#263638] mb-1">Link Label (CTA)</label>
                   <input
                     type="text"
-                    value={announcement.linkLabel}
+                    value={announcement.linkLabel || ''}
                     onChange={e => updateAnnouncement({ linkLabel: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs focus:outline-none focus:border-[#159EAA]"
                     placeholder="e.g. Funded Hours Accepted"
@@ -793,7 +855,7 @@ export const AdminDashboard: React.FC = () => {
                   <label className="block text-xs font-bold text-[#263638] mb-1">Link URL / Target</label>
                   <input
                     type="text"
-                    value={announcement.linkUrl}
+                    value={announcement.linkUrl || ''}
                     onChange={e => updateAnnouncement({ linkUrl: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs focus:outline-none focus:border-[#159EAA]"
                     placeholder="e.g. #fees"
@@ -805,13 +867,13 @@ export const AdminDashboard: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={announcement.bgColor}
+                      value={announcement.bgColor || '#FFF4CF'}
                       onChange={e => updateAnnouncement({ bgColor: e.target.value })}
                       className="w-10 h-10 rounded-xl border border-[#D5E2E1] cursor-pointer"
                     />
                     <input
                       type="text"
-                      value={announcement.bgColor}
+                      value={announcement.bgColor || '#FFF4CF'}
                       onChange={e => updateAnnouncement({ bgColor: e.target.value })}
                       className="flex-1 px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs font-mono"
                     />
@@ -823,13 +885,13 @@ export const AdminDashboard: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={announcement.textColor}
+                      value={announcement.textColor || '#263638'}
                       onChange={e => updateAnnouncement({ textColor: e.target.value })}
                       className="w-10 h-10 rounded-xl border border-[#D5E2E1] cursor-pointer"
                     />
                     <input
                       type="text"
-                      value={announcement.textColor}
+                      value={announcement.textColor || '#263638'}
                       onChange={e => updateAnnouncement({ textColor: e.target.value })}
                       className="flex-1 px-3 py-2 rounded-xl border border-[#D5E2E1] text-xs font-mono"
                     />

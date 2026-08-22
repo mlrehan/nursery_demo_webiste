@@ -272,7 +272,24 @@ export function CMSProvider({ children }: { children: ReactNode }) {
 
   const updateAnnouncement = (newAnnouncement: Partial<AnnouncementItem>) => {
     setAnnouncement(prev => {
-      const updated = { ...prev, ...newAnnouncement };
+      const isActivating = newAnnouncement.isActive === true || (newAnnouncement.isActive === undefined && prev.isActive);
+      const nextVersion = newAnnouncement.version ?? (prev.version ? prev.version + 1 : 2);
+      const updated: AnnouncementItem = { 
+        ...prev, 
+        ...newAnnouncement,
+        version: isActivating ? nextVersion : (newAnnouncement.version ?? prev.version ?? 1)
+      };
+
+      if (isActivating) {
+        try {
+          for (let i = 1; i <= 20; i++) {
+            localStorage.removeItem(`falgoon_announcement_dismissed_v${i}`);
+          }
+          localStorage.removeItem(`falgoon_announcement_dismissed_v${nextVersion}`);
+          localStorage.removeItem(`falgoon_announcement_dismissed_v${prev.version || 1}`);
+        } catch (e) {}
+      }
+
       nurseryApi.saveAnnouncement(updated);
       return updated;
     });

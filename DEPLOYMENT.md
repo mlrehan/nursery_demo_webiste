@@ -70,8 +70,12 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Accept optional build argument for API URL during production Vite bundling
+ARG VITE_API_URL=http://localhost:8009/api/v1
+ENV VITE_API_URL=$VITE_API_URL
+
 COPY package*.json ./
-RUN npm ci
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 COPY . .
 RUN npm run build
@@ -83,7 +87,6 @@ ENV NODE_ENV=production
 ENV PORT=3000
 
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package*.json ./
 
 RUN npm install -g serve
 
@@ -125,27 +128,74 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 ### 4. Backend Startup Entrypoint Script (`backend/entrypoint.sh`)
 *Ensures PostgreSQL database is ready, applies Alembic migrations, runs database seeds, and starts Uvicorn:*
 ```bash
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
 
-echo "⏳ Waiting for PostgreSQL at ${POSTGRES_SERVER:-postgres}:${POSTGRES_PORT:-5432} to be ready..."
-while ! nc -z ${POSTGRES_SERVER:-postgres} ${POSTGRES_PORT:-5432}; do
-  sleep 0.5
-done
-echo "✅ PostgreSQL database is online!"
+# =========================================================
+# Project paths
+# =========================================================
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+ENV_FILE="$PROJECT_ROOT/.env"
+
+cd "$SCRIPT_DIR"
+
+# Docker Compose already injects the root .env through env_file.
+if [ -f "/.dockerenv" ]; then
+    echo "🐳 Docker environment detected."
+    echo "🔧 Using environment variables injected by Docker Compose."
+elif [ -f "$ENV_FILE" ]; then
+    echo "🔧 Loading environment variables from $ENV_FILE..."
+    set -a
+    source "$ENV_FILE"
+    set +a
+fi
+
+POSTGRES_SERVER="${POSTGRES_SERVER:-localhost}"
+POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+ENVIRONMENT="${ENVIRONMENT:-development}"
+UPLOAD_DIR="${UPLOAD_DIR:-./uploads}"
+BACKEND_PORT="${BACKEND_PORT:-8009}"
+UVICORN_WORKERS="${UVICORN_WORKERS:-4}"
+
+export POSTGRES_SERVER POSTGRES_PORT ENVIRONMENT UPLOAD_DIR BACKEND_PORT UVICORN_WORKERS
+
+echo "🚀 Checking PostgreSQL connection..."
+python - <<'PY'
+import os
+import socket
+import sys
+import time
+
+host = os.environ["POSTGRES_SERVER"]
+port = int(os.environ["POSTGRES_PORT"])
+max_attempts = 60
+
+for attempt in range(1, max_attempts + 1):
+    try:
+        with socket.create_connection((host, port), timeout=3):
+            print("✅ PostgreSQL is ready and accepting connections!")
+            sys.exit(0)
+    except OSError as exc:
+        print(f"⏳ Waiting for PostgreSQL ({attempt}/{max_attempts})...")
+        if attempt == max_attempts:
+            print(f"❌ PostgreSQL connection failed: {exc}")
+            sys.exit(1)
+        time.sleep(2)
+PY
 
 echo "🔄 Running Alembic Database Migrations..."
-alembic upgrade head
+python -m alembic upgrade head
 
 echo "🌱 Running Idempotent Seed Data Script..."
 python scripts/seed.py
 
 if [ "$ENVIRONMENT" = "production" ]; then
-  echo "🚀 Starting FastAPI server in production mode on port 8000..."
-  exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+    echo "🚀 Starting FastAPI server in production mode on port $BACKEND_PORT..."
+    exec python -m uvicorn app.main:app --host 0.0.0.0 --port "$BACKEND_PORT" --workers "$UVICORN_WORKERS"
 else
-  echo "🚀 Starting FastAPI server in development mode (with live reload) on port 8000..."
-  exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    echo "🚀 Starting FastAPI server in development mode on port $BACKEND_PORT..."
+    exec python -m uvicorn app.main:app --host 0.0.0.0 --port "$BACKEND_PORT" --reload
 fi
 ```
 

@@ -18,6 +18,6 @@ COPY . .
 # Fix Windows CRLF line endings on entrypoint script and make executable
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
-EXPOSE 8000
+EXPOSE 8000 8009
 
 ENTRYPOINT ["/app/entrypoint.sh"]
