@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Sparkles, X, ChevronLeft, ChevronRight, Maximize2, Image as ImageIcon } from 'lucide-react';
 import { useCMS } from '../context/CMSContext';
 import { GalleryImageItem } from '../types';
+import { resolveImageUrl, handleImageError } from '../utils/imageUtils';
+import { nurseryImages } from '../data/nurseryConfig';
 
 export const GallerySection: React.FC = () => {
   const { gallery } = useCMS();
@@ -89,8 +91,9 @@ export const GallerySection: React.FC = () => {
               className="group relative rounded-3xl overflow-hidden bg-white border border-[#E2ECEB] shadow-nursery hover:shadow-nursery-hover hover:-translate-y-1.5 transition-all duration-300 cursor-pointer aspect-4/3"
             >
               <img
-                src={item.src}
+                src={resolveImageUrl(item.src, nurseryImages.hero)}
                 alt={item.alt}
+                onError={(e) => handleImageError(e, nurseryImages.hero)}
                 className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                 referrerPolicy="no-referrer"
               />
@@ -153,8 +156,9 @@ export const GallerySection: React.FC = () => {
             className="max-w-4xl max-h-[85vh] flex flex-col items-center justify-center bg-transparent"
           >
             <img
-              src={filteredItems[activeLightboxIndex].src}
+              src={resolveImageUrl(filteredItems[activeLightboxIndex].src, nurseryImages.hero)}
               alt={filteredItems[activeLightboxIndex].alt}
+              onError={(e) => handleImageError(e, nurseryImages.hero)}
               className="max-w-full max-h-[70vh] rounded-2xl object-contain shadow-2xl border-2 border-white/20"
               referrerPolicy="no-referrer"
             />

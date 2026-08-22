@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Baby, Smile, GraduationCap, ArrowRight, CheckCircle2, Sparkles, X, Calendar } from 'lucide-react';
 import { RoomInfo } from '../types';
 import { useCMS } from '../context/CMSContext';
+import { resolveImageUrl, handleImageError } from '../utils/imageUtils';
+import { nurseryImages } from '../data/nurseryConfig';
 
 interface RoomsSectionProps {
   onOpenTour: () => void;
@@ -53,8 +55,9 @@ export const RoomsSection: React.FC<RoomsSectionProps> = ({ onOpenTour, onOpenEn
                 {/* Room Image with Zoom on Hover */}
                 <div className="relative h-64 sm:h-72 overflow-hidden bg-slate-100">
                   <img
-                    src={room.image}
+                    src={resolveImageUrl(room.image, nurseryImages.hero)}
                     alt={room.name}
+                    onError={(e) => handleImageError(e, nurseryImages.hero)}
                     className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     referrerPolicy="no-referrer"
                   />
@@ -154,8 +157,9 @@ export const RoomsSection: React.FC<RoomsSectionProps> = ({ onOpenTour, onOpenEn
             {/* Room Photo in Modal */}
             <div className="rounded-2xl overflow-hidden h-56 sm:h-64 border border-[#E2ECEB]">
               <img
-                src={selectedRoom.image}
+                src={resolveImageUrl(selectedRoom.image, nurseryImages.hero)}
                 alt={selectedRoom.name}
+                onError={(e) => handleImageError(e, nurseryImages.hero)}
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
               />
